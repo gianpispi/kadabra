@@ -2,7 +2,6 @@ defmodule Kadabra.Socket do
   @moduledoc false
 
   defstruct socket: nil, buffer: "", active_user: nil
-  defguardp is_ssl_socket(s) when is_tuple(s) and elem(s, 0) == :sslsocket
 
   alias Kadabra.FrameParser
 
@@ -131,7 +130,12 @@ defmodule Kadabra.Socket do
 
   # Internal socket helpers
 
-  defp socket_send(pid, bin) when is_ssl_socket(pid) do
+  # PATCHED FOR OTP 28: Handle new 8-tuple SSL socket format
+  defp socket_send({:sslsocket, _, _, _, _, _, _, _} = pid, bin) do
+    :ssl.send(pid, bin)
+  end
+
+  defp socket_send({:sslsocket, _, _} = pid, bin) do
     # IO.puts("Sending #{byte_size(bin)} bytes")
     :ssl.send(pid, bin)
   end
@@ -140,7 +144,12 @@ defmodule Kadabra.Socket do
     :gen_tcp.send(pid, bin)
   end
 
-  defp setopts(pid, opts) when is_ssl_socket(pid) do
+  # PATCHED FOR OTP 28: Handle new 8-tuple SSL socket format
+  defp setopts({:sslsocket, _, _, _, _, _, _, _} = pid, opts) do
+    :ssl.setopts(pid, opts)
+  end
+
+  defp setopts({:sslsocket, _, _} = pid, opts) do
     :ssl.setopts(pid, opts)
   end
 
